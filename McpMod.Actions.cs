@@ -355,6 +355,7 @@ public static partial class McpMod
     private static Dictionary<string, object?> ExecuteShopPurchase(Player player, Dictionary<string, JsonElement> data)
     {
         MerchantInventory? inventory = null;
+        bool isRegularMerchant = false;
 
         if (player.RunState.CurrentRoom is MerchantRoom merchantRoom)
         {
@@ -363,7 +364,9 @@ public static partial class McpMod
             if (merchUI?.Inventory != null && !merchUI.Inventory.IsOpen)
                 merchUI.OpenInventory();
             // v0.107 split the merchant into per-player inventories; take the local one.
-            inventory = merchantRoom.GetLocalInventory();
+            // v0.115 moved it from MerchantRoom to RunManager.MerchantSynchronizer.
+            inventory = GetLocalMerchantInventory();
+            isRegularMerchant = true;
         }
         else if (player.RunState.CurrentRoom is EventRoom eventRoom
                  && eventRoom.CanonicalEvent is FakeMerchant
@@ -413,8 +416,13 @@ public static partial class McpMod
         if (!entry.EnoughGold)
             return Error($"Not enough gold (need {entry.Cost}, have {player.Gold})");
 
-        // Fire-and-forget purchase (same path as AutoSlay)
-        _ = entry.OnTryPurchaseWrapper(inventory);
+        // Fire-and-forget purchase. Regular merchant purchases must go through the
+        // MerchantSynchronizer so they sync in multiplayer (v0.115 removed
+        // MerchantEntry.OnTryPurchaseWrapper); the fake merchant event is local-only.
+        if (isRegularMerchant)
+            _ = RunManager.Instance.MerchantSynchronizer.PurchaseLocalEntry(entry);
+        else
+            _ = entry.OnTryPurchaseUnsynchronized(inventory);
 
         return new Dictionary<string, object?>
         {

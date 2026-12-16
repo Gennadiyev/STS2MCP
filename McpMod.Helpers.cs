@@ -160,6 +160,74 @@ public static partial class McpMod
         return new Dictionary<string, object?> { ["status"] = "error", ["error"] = message };
     }
 
+    // STS2 v0.115 split CharacterStats into per-mode buckets (Standard/Blitz/Dread,
+    // singleplayer/multiplayer) and dropped the ProgressState aggregate fields
+    // (Wins/Losses/FastestVictory/BestWinStreak/NumberOfRuns). These helpers rebuild
+    // the old totals by aggregating across every mode bucket.
+    private static IEnumerable<MegaCrit.Sts2.Core.Saves.CharacterModeStats> AllModeStats(
+        MegaCrit.Sts2.Core.Saves.CharacterStats stats)
+    {
+        yield return stats.StandardStats;
+        yield return stats.StandardStatsMultiplayer;
+        yield return stats.BlitzStats;
+        yield return stats.BlitzStatsMultiplayer;
+        yield return stats.DreadStats;
+        yield return stats.DreadStatsMultiplayer;
+    }
+
+    private static (int TotalWins, int TotalLosses, long FastestWinTime, long BestWinStreak, long CurrentWinStreak)
+        AggregateCharacterStats(MegaCrit.Sts2.Core.Saves.CharacterStats stats)
+    {
+        int totalWins = 0, totalLosses = 0;
+        long fastestWinTime = -1, bestWinStreak = 0;
+        foreach (var mode in AllModeStats(stats))
+        {
+            totalWins += mode.TotalWins;
+            totalLosses += mode.TotalLosses;
+            if (mode.FastestWinTime >= 0 && (fastestWinTime < 0 || mode.FastestWinTime < fastestWinTime))
+                fastestWinTime = mode.FastestWinTime;
+            if (mode.BestWinStreak > bestWinStreak)
+                bestWinStreak = mode.BestWinStreak;
+        }
+        // A current streak only has meaning within one mode; report the standard
+        // singleplayer streak, which is what the old flat field tracked.
+        return (totalWins, totalLosses, fastestWinTime, bestWinStreak, stats.StandardStats.CurrentWinStreak);
+    }
+
+    private static (int TotalWins, int TotalLosses, long FastestVictory, long BestWinStreak, int NumberOfRuns)
+        AggregateProgressStats(MegaCrit.Sts2.Core.Saves.ProgressState progress)
+    {
+        int totalWins = 0, totalLosses = 0;
+        long fastestVictory = -1, bestWinStreak = 0;
+        foreach (var stats in progress.CharacterStats.Values)
+        {
+            var agg = AggregateCharacterStats(stats);
+            totalWins += agg.TotalWins;
+            totalLosses += agg.TotalLosses;
+            if (agg.FastestWinTime >= 0 && (fastestVictory < 0 || agg.FastestWinTime < fastestVictory))
+                fastestVictory = agg.FastestWinTime;
+            if (agg.BestWinStreak > bestWinStreak)
+                bestWinStreak = agg.BestWinStreak;
+        }
+        return (totalWins, totalLosses, fastestVictory, bestWinStreak, totalWins + totalLosses);
+    }
+
+    // STS2 v0.115 moved the local merchant inventory off MerchantRoom; it now lives on
+    // RunManager.MerchantSynchronizer. GetLocalInventory() throws if the synchronizer
+    // has no inventories yet (e.g. right after entering the room), so surface that as
+    // null to keep the existing "inventory not ready" handling.
+    private static MegaCrit.Sts2.Core.Entities.Merchant.MerchantInventory? GetLocalMerchantInventory()
+    {
+        try
+        {
+            return MegaCrit.Sts2.Core.Runs.RunManager.Instance?.MerchantSynchronizer.GetLocalInventory();
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     private static object? GetInstanceFieldValue(object source, string fieldName)
     {
         const System.Reflection.BindingFlags Flags =

@@ -58,18 +58,24 @@ public static partial class McpMod
             ["times_lost"] = kv.Value.TimesLost
         }).ToList();
 
-        var characterStats = progress.CharacterStats.Select(kv => new Dictionary<string, object?>
+        var characterStats = progress.CharacterStats.Select(kv =>
         {
-            ["id"] = kv.Key.Entry,
-            ["max_ascension"] = kv.Value.MaxAscension,
-            ["preferred_ascension"] = kv.Value.PreferredAscension,
-            ["total_wins"] = kv.Value.TotalWins,
-            ["total_losses"] = kv.Value.TotalLosses,
-            ["fastest_win_time"] = kv.Value.FastestWinTime,
-            ["best_win_streak"] = kv.Value.BestWinStreak,
-            ["current_win_streak"] = kv.Value.CurrentWinStreak,
-            ["playtime"] = kv.Value.Playtime
+            var agg = AggregateCharacterStats(kv.Value);
+            return new Dictionary<string, object?>
+            {
+                ["id"] = kv.Key.Entry,
+                ["max_ascension"] = kv.Value.MaxAscension,
+                ["preferred_ascension"] = kv.Value.PreferredAscension,
+                ["total_wins"] = agg.TotalWins,
+                ["total_losses"] = agg.TotalLosses,
+                ["fastest_win_time"] = agg.FastestWinTime,
+                ["best_win_streak"] = agg.BestWinStreak,
+                ["current_win_streak"] = agg.CurrentWinStreak,
+                ["playtime"] = kv.Value.Playtime
+            };
         }).ToList();
+
+        var progressAgg = AggregateProgressStats(progress);
 
         return new CompendiumSnapshot
         {
@@ -93,11 +99,11 @@ public static partial class McpMod
                 ["current_score"] = progress.CurrentScore,
                 ["floors_climbed"] = progress.FloorsClimbed,
                 ["architect_damage"] = progress.ArchitectDamage,
-                ["total_wins"] = progress.Wins,
-                ["total_losses"] = progress.Losses,
-                ["fastest_victory"] = progress.FastestVictory,
-                ["best_win_streak"] = progress.BestWinStreak,
-                ["number_of_runs"] = progress.NumberOfRuns
+                ["total_wins"] = progressAgg.TotalWins,
+                ["total_losses"] = progressAgg.TotalLosses,
+                ["fastest_victory"] = progressAgg.FastestVictory,
+                ["best_win_streak"] = progressAgg.BestWinStreak,
+                ["number_of_runs"] = progressAgg.NumberOfRuns
             }
         };
     }

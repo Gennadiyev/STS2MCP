@@ -224,16 +224,17 @@ public static partial class McpMod
         foreach (var kv in progress.CharacterStats)
         {
             var stats = kv.Value;
+            var agg = AggregateCharacterStats(stats);
             characters.Add(new Dictionary<string, object?>
             {
                 ["id"] = kv.Key.Entry,
                 ["max_ascension"] = stats.MaxAscension,
                 ["preferred_ascension"] = stats.PreferredAscension,
-                ["total_wins"] = stats.TotalWins,
-                ["total_losses"] = stats.TotalLosses,
-                ["fastest_win_time"] = stats.FastestWinTime,
-                ["best_win_streak"] = stats.BestWinStreak,
-                ["current_win_streak"] = stats.CurrentWinStreak,
+                ["total_wins"] = agg.TotalWins,
+                ["total_losses"] = agg.TotalLosses,
+                ["fastest_win_time"] = agg.FastestWinTime,
+                ["best_win_streak"] = agg.BestWinStreak,
+                ["current_win_streak"] = agg.CurrentWinStreak,
                 ["playtime"] = stats.Playtime
             });
         }
@@ -359,11 +360,12 @@ public static partial class McpMod
         result["current_score"] = progress.CurrentScore;
         result["floors_climbed"] = progress.FloorsClimbed;
         result["architect_damage"] = progress.ArchitectDamage;
-        result["total_wins"] = progress.Wins;
-        result["total_losses"] = progress.Losses;
-        result["fastest_victory"] = progress.FastestVictory;
-        result["best_win_streak"] = progress.BestWinStreak;
-        result["number_of_runs"] = progress.NumberOfRuns;
+        var progressAgg = AggregateProgressStats(progress);
+        result["total_wins"] = progressAgg.TotalWins;
+        result["total_losses"] = progressAgg.TotalLosses;
+        result["fastest_victory"] = progressAgg.FastestVictory;
+        result["best_win_streak"] = progressAgg.BestWinStreak;
+        result["number_of_runs"] = progressAgg.NumberOfRuns;
 
         return result;
     }
